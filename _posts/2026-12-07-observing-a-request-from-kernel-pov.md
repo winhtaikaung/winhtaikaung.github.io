@@ -20,15 +20,17 @@ image:
 
 ဒီလို အသေးစိတ်တွေကို ကိုယ်တိုင် ပြဿနာ မတက်ဖူးသေးဘဲ၊ ကိုယ်တိုင် မကြုံဖူးသေးဘဲ ဘယ်သူမှ ကြိုပြောမပြတတ်ကြပါဘူး။ *Connection* တွေ နှေးတာ၊ Timeout ဖြစ်တာ၊ ဒါမှမဟုတ် Load များလာတဲ့အခါ Connection တွေ Drop ဖြစ်သွားတာမျိုး ကြုံမှသာ "ဪ... အောက်ခြေမှာ ဒါတွေ ဖြစ်နေတာပါလား" ဆိုပြီး သတိထားမိကြတာပါ။
 
-ဒီနေ့တော့ bpf tools ကို သုံးပြီး Port `3001` မှာ Runနေတဲ့ Node.js Backend Server တစ်ခုဆီ Request တစ်ခု ဘယ်လို ရောက်လာလဲ Request ကနေ ဆိုတာထက် Packet တွေ ကို Linux Kernel တခုက ဘယ်လိုmanage လုပ်လဲ ကြည့်ကြမယ်။
+ဒီနေ့တော့ bpf tools ကို သုံးပြီး Port `3001` မှာ Runနေတဲ့ Node.js Backend Server တစ်ခုဆီ Request တစ်ခု ဘယ်လို ရောက်လာလဲ Request ကနေ ဆိုတာထက် Packet တွေ ကို Linux Kernel တခုက ဘယ်လိုmanage လုပ်လဲ ကြည့်ကြမယ်။ 
+
+ဒီ Experiment မှာ သုံးထားတဲ့ Code တွေ ကို AI သုံးပြီး ရေးသားထားပါတယ် ။
 
 ---
 
 ## Problem of Observability Gap 
 
-ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ Application log တွေ၊ ဒါမှမဟုတ် `strace` လို Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို မမြင်ရပါဘူး။
+ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို မမြင်ရပါဘူး။ ကျနော်တို့ က မမြင်ရတဲ့ အပိုင်းကိုလေ့လာမှာပါ။ 
 
-### Network Cable ကနေ ဘယ်လို ဖြစ်လာလဲ
+### Network Cable တွေ ကနေ Request တခု ဘယ်လို ဖြစ်လာလဲ
 
 1. **Cable / Wire ပေါ်က Signal:**  `curl` ခိုင်းလိုက်တာနဲ့  Client ဘက်ကနေ TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ 
 2. **Kernel Network Stack နဲ့ `softirq`:** Packet ရောက်လာတာနဲ့ Linux Kernel က `softirq` (Software Interrupt) နဲ့ ဖမ်းယူပြီး Network Stack ထဲ ထည့်ပါတယ်။
@@ -36,6 +38,37 @@ image:
 4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection ပြည့်စုံပြီ (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
 5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို လှမ်းနှိုးပါတယ်။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
 
+### Sequence နဲ့ ဒီလိုမြင်ရမှာပါ။
+```mermaid
+
+sequenceDiagram
+    autonumber
+    actor Client as Client (e.g., curl)
+    participant Wire as Network Cable / lo Interface
+    participant Kernel as Linux Kernel (Network Stack)
+    participant App as Server App (Node.js Main Thread)
+
+    Note over Client,App: Initial State: Server socket is in LISTEN state
+
+    Client->>Wire: 1. Sends TCP SYN packet
+    Wire->>Kernel: Packet arrives at NIC / lo interface
+    Note right of Kernel: 2. Kernel captures packet via softirq<br/>and passes it to the Network Stack
+
+    Note right of Kernel: 3. Creates temporary request socket<br/>Places in SYN Queue (state: SYN_RECV)
+    Kernel-->>Client: Sends SYN-ACK
+
+    Client->>Kernel: 4. Sends final ACK (via Wire / softirq)
+    Note right of Kernel: Validates final ACK (tcp_check_req)<br/>Upgrades to ESTABLISHED & moves to Accept Queue
+
+    opt Payload Data Included
+        Client->>Kernel: Sends HTTP payload (ACK + PSH)
+        Note right of Kernel: 5. Queues data in Receive Buffer (rcvbuf)
+    end
+
+    Kernel-->>App: Wakes up Node.js Main Thread via epoll
+    App->>Kernel: Calls accept()
+    Kernel-->>App: Pops connected socket from Accept Queue
+```
 ---
 
 ## Dissect in Network OSI Layers (OSI Layer အလိုက် ခွဲခြမ်းစိတ်ဖြာခြင်း)
