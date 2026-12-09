@@ -29,23 +29,26 @@ image:
 ## Problem of Observability Gap 
 
 ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို သာမာန်ဆို မြင်နိုင်ဖို့ တော့ခက်ပါတယ်။ ဒီနေရာမှာ BPF tools လေးတွေကတော့ kernel ကို Access လုပ်ဖို့ တည်ဆောက်ထားတာဖြစ်လို့ သူတို့ ကိုသုံးပြီး တော့ Probe နဲ့ ကြည့်လို့ရပါတယ်။ 
+
+---
+
 ဒီနေရာမှာ Kernelထဲက  namespaces တွေအကြောင်းကို နည်းနည်းရှင်ိးပြချင်ပါတယ်။ Linux Kernel မှာ သူ့သက်ဆိုင်ရာ Function အလိုက် namespaces တွေခွဲထားပါတယ်။ 
-TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ်ဆောင်တာဖြစ်ပြီး ဘာလို့လဲဆိုတော့ Socket listing တွေ Routing Table, Connection Tracking Table တွေ စတဲ့ networking နဲ့ ဆိုင်တာ မှန်သမျှ အကုန်သိမ်းထားပါတယ်။ 
+TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ်ဆောင်တာဖြစ်ပြီး ဘာလို့လဲဆိုတော့ Socket listing တွေ Routing Table, Connection Tracking Table တွေ စတဲ့ networking နဲ့ ဆိုင်တာ မှန်သမျှ Kernelကအဲ့ထဲမှာပဲ ကြည့်ပါတယ်။ 
 
 ### Request တခု ဘယ်လို ဖြစ်လာလဲ
 
 ကျနော်တို့ ပြောမယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ စာတွေရှည်မှာစိုးလို့ Layer 1 - 3 ထဲမှာ ဖြစ် တာတွေတော့ မပြောပြတော့ ဘူး။ 
 
-1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ 
+1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ ဒီအချိန်မှာ Server ကတော့ port တခုမှာ Listen လုပ်ပြီး တာနဲ့  Epoll မှာ Event Register လုပ်လိုက်ပါတယ်။ ပြီးရင် Epoll ကို  Notify လုပ်ဖို့ ပြောထားတယ်။ 
 2. **Kernel Network Stack နဲ့ `softirq`:** Packet ရောက်လာတာနဲ့ Linux Kernel က `softirq` (Software Interrupt) နဲ့ ဖမ်းယူပြီး Network Stack ထဲ ထည့်ပါတယ်။
 3. **SYN Queue:** Kernel က ယာယီ Request Socket တစ်ခု ဖန်တီးပြီး **SYN Queue** ထဲ ထည့်ပါတယ်။ ပြီးရင် `SYN-ACK` ပြန်ပို့ပါတယ်။
 4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
-5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို လှမ်းနှိုးပါတယ်။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
+5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို Connection ကို consume လုပ်လို့ရပြီလို့ Notify လုပ်ပါတယ် ။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
 
 ### What is Epoll
 
-Epoll ဆိုတာက Kernel ထဲမှာရှိသမျှ Event တွေ အကုန်လုံး ကို စောင့်တယ် notify လုပ်ပေးပါတယ်။ မျက်လုံးထဲ မြင်အောင် ပြောရရင် Register Event ရှိရင် လာပြောမယ် မရှိရင် လာမပြောဘူး။  Event Polling System ကိုခေါ်တာပါ။ သူကတော့ 
-
+Epoll ဆိုတာက Event Polling System ကိုခေါ်တာပါ။  Kernel ထဲမှာRegister လုပ်ထားသမျှ Event တွေ အကုန်လုံး ကို စောင့်တယ် Eventတခုဖြစ်လာရင် notify လုပ်ပေးပါတယ်။ 
+မျက်လုံးထဲ မြင်အောင် ပြောရရင် Register Event ရှိရင် လာပြောမယ် မရှိရင် လာမပြောဘူး။  
 
 ### Sequence Diagram 
 
@@ -81,7 +84,8 @@ sequenceDiagram
 ```
 
 ### Questions For Interviews
-ဒိနေရာမှာ Request တခုလုံး ကို တခါတည်း ပို့တာလားဆိုရင် မှားပါတယ် ဘာလို့လဲဆိုတော့ Request တခုလုံးကို Chunkလေးတွေခွဲ ပို့ပါတယ်။ 
+ဒိနေရာမှာ Request တခုလုံး ကို တခါတည်း ပို့တာလားဆိုရင် မှားပါတယ် ဘာလို့လဲဆိုတော့ Request တခုလုံးကို အကြီးအသေးပေါ်မူတည်ပြီး Chunkလေးတွေခွဲ ပို့ပါတယ်။ ဒီ လိုChunkလုပ်တာကို client ဖက်ကလုပ်ပြီးတော့ 
+Chunk Size လေးတွေကို တော့ MTU (Maximum Transmission Unit) ပေါ်မှာမူတည်ပြီးတွက်ချက်ပါတယ်။ 
 
 
 ---
