@@ -28,18 +28,23 @@ image:
 
 ## Problem of Observability Gap 
 
-ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို သာမာန်ဆို မြင်နိုင်ဖို့ တော့ခက်ပါတယ်။ ဒီနေရာမှာ BPF tools လေးတွေကတော့ kernel ကို Access လုပ်ဖို့ တည်ဆောက်ထားတာဖြစ်လို့ သူတို့ ကိုသုံးပြီး တော့ Probe နဲ့ ကြည့်လို့ရပါတယ်။ ဒီနေရာမှာစာရှည်မှာ စိုးလို့ kernelspace, userspace တွေကိုချန်လှပ်ထားပါ့မယ်။
+ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို သာမာန်ဆို မြင်နိုင်ဖို့ တော့ခက်ပါတယ်။ ဒီနေရာမှာ BPF tools လေးတွေကတော့ kernel ကို Access လုပ်ဖို့ တည်ဆောက်ထားတာဖြစ်လို့ သူတို့ ကိုသုံးပြီး တော့ Probe နဲ့ ကြည့်လို့ရပါတယ်။ 
+ဒီနေရာမှာ Kernelထဲက  namespaces တွေအကြောင်းကို နည်းနည်းရှင်ိးပြချင်ပါတယ်။ Linux Kernel မှာ သူ့သက်ဆိုင်ရာ Function အလိုက် namespaces တွေခွဲထားပါတယ်။ 
+TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ်ဆောင်တာဖြစ်ပြီး ဘာလို့လဲဆိုတော့ Socket listing တွေ Routing Table, Connection Tracking Table တွေ စတဲ့ networking နဲ့ ဆိုင်တာ မှန်သမျှ အကုန်သိမ်းထားပါတယ်။ 
 
 ### Request တခု ဘယ်လို ဖြစ်လာလဲ
 
-ကျနော်တို့ ပြောမယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ စာတွေရှည်မှာစိုးလို့ Layer 1 - 3 ထဲမှာ ဖြစ်
+ကျနော်တို့ ပြောမယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ စာတွေရှည်မှာစိုးလို့ Layer 1 - 3 ထဲမှာ ဖြစ် တာတွေတော့ မပြောပြတော့ ဘူး။ 
 
 1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ 
 2. **Kernel Network Stack နဲ့ `softirq`:** Packet ရောက်လာတာနဲ့ Linux Kernel က `softirq` (Software Interrupt) နဲ့ ဖမ်းယူပြီး Network Stack ထဲ ထည့်ပါတယ်။
 3. **SYN Queue:** Kernel က ယာယီ Request Socket တစ်ခု ဖန်တီးပြီး **SYN Queue** ထဲ ထည့်ပါတယ်။ ပြီးရင် `SYN-ACK` ပြန်ပို့ပါတယ်။
-4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection ပြည့်စုံပြီ (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
+4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
 5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို လှမ်းနှိုးပါတယ်။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
 
+### What is Epoll
+
+Epoll ဆိုတာက Kernel ထဲမှာရှိသမျှ Event တွေ အကုန်လုံး ကို စောင့်တယ် notify လုပ်ပေးပါတယ်။ မျက်လုံးထဲ မြင်အောင် ပြောရရင် Register Event ရှိရင် လာပြောမယ် မရှိရင် လာမပြောဘူး။  Event Polling System ကိုခေါ်တာပါ။ သူကတော့ 
 
 
 ### Sequence Diagram 
@@ -87,10 +92,10 @@ sequenceDiagram
 
 | OSI Layer | Functions | Log / Traces | Protocol Data Unit |
 | --- | --- | --- | --- |
-| **Layer 1: Physical** | Electrical / optical signal တွေ Cable ပေါ်မှာ သွားတယ်။ | Packet တွေ စတင် ထွက်ပေါ်လာတဲ့ အခြေခံ လမ်းကြောင်း လို့ပြောလို့ရတယ်။   |ဒီနေရာမှာ bits တွေပဲ 01001001 တွေပဲ သွားနေတာ |
+| **Layer 1: Physical** | Electrical / optical signal တွေ Cable ပေါ်မှာ သွားတယ်။ | Packet တွေ စတင် ထွက်ပေါ်လာတဲ့ အခြေခံ လမ်းကြောင်း လို့ပြောလို့ရတယ်။   | ဒီနေရာမှာ bits တွေပဲ 01001001 တွေပဲ သွားနေတာ |
 | **Layer 2: Data Link** | Data Frame တွေ တည်ဆောက်ပြီး NIC(Network Interface) ကျနော်ပြထားတဲ့ Log အရဆို (`lo`) ကနေ `softirq` နဲ့ CPU ဆီ ပို့တယ်။ | `lo: softirq on cpu 3` ဆိုပြီး CPU 3 ပေါ်မှာ ဖမ်းယူတာကို တွေ့ရတယ်။ | ဒီနေရာမှာ Frames လို့ခေါ်တယ် ဘာလို့လဲဆိုတော့ Frames က bits မဖြစ်ခင် မရောက်ခင် လိုအပ်တဲ့ Layer 7 - 2 မှာပါတဲ့  information တွေ Encapsulate လုပ်ထားလို့ လို့ပြောလို့ရတယ်။ Layer 2 ကအဓိကကတော့ Node တခုနဲ့ တခုပို့ဖို့ အတွက် အဓိက လုပ်တဲ့ နေရာပဲ။ MAC Address information တွေပါတယ် |
-| **Layer 3: Network** | Source နဲ့ Destination IP Address တွေကို ကြည့်ပြီး Routing လုပ်တယ်။ | `IP/TCP` Packet အဖြစ် လမ်းကြောင်း ခွဲပို့တယ်။ | ဒီနေရာမှာတော့ Packet တွေဖြစ်လာပြီ  |
-| **Layer 4: Transport** | TCP Port (`3001`) နဲ့ Handshake (`SYN`, `SYN-ACK`, `ACK`)၊ Queue တွေကို ထိန်းချုပ်တယ်။ | `SYN QUEUE`, `tcp_v4_send_synack`, `tcp_check_req`, `ACCEPT QUEUE` နဲ့ `RECV QUEUE` (`448 bytes`) တွေမှာ အလုပ်လုပ်တယ်။ | ဒီနေရာမှာ တော့ TCP ကို Segments လို့ခေါ်ပြီး (UDP) ကိုတော့ Datagrams လို့ခေါ်တယ်  |
+| **Layer 3: Network** | Source နဲ့ Destination IP Address တွေကို ကြည့်ပြီး Routing လုပ်တယ်။ | `IP/TCP` Packet အဖြစ် လမ်းကြောင်း ခွဲပို့တယ်။ | ဒီနေရာမှာတော့ Packet တွေဖြစ်လာပြီ IP,ICMP လိုမျိုး Protocol တွေ အဓိက သုံးကြတယ် |
+| **Layer 4: Transport** | TCP က 0 ကနေ 65535 ကြားမှာရှိတဲ့ Port မှာ အလုပ်လုပ်ပါတယ်။  နဲ့ Handshake (`SYN`, `SYN-ACK`, `ACK`)၊ Queue တွေကို ထိန်းချုပ်တယ်။ | `SYN QUEUE`, `ACCEPT QUEUE` နဲ့ `RECV QUEUE` လို့ Log တွေ မှာမြင်ရမယ် | ဒီနေရာမှာ တော့ TCP ကို Segments လို့ခေါ်ပြီး (UDP) ကိုတော့ Datagrams လို့ခေါ်တယ်  |
 | **Layer 5: Session** | Client နဲ့ Server ကြား Connection State (`CLOSE` → `SYN_SENT` → `SYN_RECV` → `ESTABLISHED`) ကို ထိန်းတယ်။ | `inet_sock_set_state` ကနေ State ပြောင်းလဲမှုတွေကို ဖမ်းယူတယ်။ |
 | **Layer 6: Presentation** | ပို့လိုက်တဲ့ HTTP Byte Stream (`500 bytes` / `448 bytes`) ကို Data format အနေနဲ့ သယ်ဆောင်တယ်။ | `ACK PSH` နဲ့ Payload Data တွေ `rcvbuf`  ထဲ ဝင်လာတယ်။ |
 | **Layer 7: Application** | Node.js / Express App က `epoll` နိုးလာပြီး `accept()` function ကို invoke လုပ်ပြီ Accept Queue ကနေConnection ကို pop လုပ်လိုက်တာကို တွေ့ရမှာဖြစ်တယ် | `[NODE] MainThread (pid 19496) popped connection from accept queue` ဆိုပြီး တွေ့ရတယ်။ |
@@ -194,3 +199,4 @@ Traffic များလာတဲ့ Server တွေမှာ Linux Default Limi
 3. [RFC 793: Transmission Control Protocol](https://datatracker.ietf.org/doc/html/rfc793)
 4. [Brendan Gregg's Linux Performance](https://www.brendangregg.com/linuxperf.html)
 5. [Node.js libuv Design Overview](https://docs.libuv.org/en/v1.x/design.html)
+6. [Namespaces](https://blog.nginx.org/blog/what-are-namespaces-cgroups-how-do-they-work)
