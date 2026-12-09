@@ -35,15 +35,18 @@ image:
 ဒီနေရာမှာ Kernelထဲက  namespaces တွေအကြောင်းကို နည်းနည်းရှင်ိးပြချင်ပါတယ်။ Linux Kernel မှာ သူ့သက်ဆိုင်ရာ Function အလိုက် namespaces တွေခွဲထားပါတယ်။ 
 TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ်ဆောင်တာဖြစ်ပြီး ဘာလို့လဲဆိုတော့ Socket listing တွေ Routing Table, Connection Tracking Table တွေ စတဲ့ networking နဲ့ ဆိုင်တာ မှန်သမျှ Kernelကအဲ့ထဲမှာပဲ ကြည့်ပါတယ်။ 
 
-### Request တခု ဘယ်လို ဖြစ်လာလဲ
+### Packet ကနေ Request တခု ဘယ်လို ဖြစ်လာလဲ
 
-ကျနော်တို့ ပြောမယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ စာတွေရှည်မှာစိုးလို့ Layer 1 - 3 ထဲမှာ ဖြစ် တာတွေတော့ မပြောပြတော့ ဘူး။ 
+ကျနော်တို့ လုပ်မယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ 
 
-1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ ဒီအချိန်မှာ Server ကတော့ port တခုမှာ Listen လုပ်ပြီး တာနဲ့  Epoll မှာ Event Register လုပ်လိုက်ပါတယ်။ ပြီးရင် Epoll ကို  Notify လုပ်ဖို့ ပြောထားတယ်။ 
-2. **Kernel Network Stack နဲ့ `softirq`:** Packet ရောက်လာတာနဲ့ Linux Kernel က `softirq` (Software Interrupt) နဲ့ ဖမ်းယူပြီး Network Stack ထဲ ထည့်ပါတယ်။
+1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ ဒီအချိန်မှာ Server ကတော့ port တခုမှာ Listen လုပ်ပြီး တာနဲ့  Epoll မှာ Event Register လုပ်လိုက်ပါတယ်။ ပြီးရင် Epoll ကို  Notify လုပ်ဖို့ ပြောထားတယ်။ ပြီးတာ နဲ့ Application server က `epoll_wait()` ခေါ်လိုက်တာနဲ့ Kernel က CPU save ရအောင် -1 နဲ့ sleep လုပ်ထားပြီး event notify ရှီမှပြန်နှိုးမှာပါ။ 
+2. **Kernel Network Stack နဲ့ `irq`:** Server ဖက်ခြမ်း မှာတော့ Packet တွေ NIC ကို ရောက်လာတာနဲ့ NIC ကသူ့ရဲ့ system ram ထဲ ကတဆင့် တိုက်ရိုက် Memory ပေါ်ကိုတင်ပါတယ်။ ဒီနေရာမှာ CPUလုံးဝ မပါဝင်သေးပါဘူး။ packet တွေကို memory ပေါ်မှာ နေရာချထားပြီးတာနဲ့ NIC Driver က  CPU ကို လက်လှမ်းတို့ တာပေါ့ အဲ့ လိုလုပ်တာကို`irq` (Interrupt)လုပ်တယ်လို့ခေါ်တယ် ၊ အဲ့ဒီမှာ CPUက လုပ်လက်စ အလုပ်တွေပစ်ချပြီး  နဲ့ Memory ပေါ်က packet တွေ ကို Network Stack ထဲ ထည့်ပါတယ်။ ပြီးရင်တော့ irq ထပ်လုပ် ပြီး နောက်ထပ်လာမယ့် packet တွေ အတွက် memory ပေါ်မှာ နေရာထပ်ပြင်ဆင်ပါတယ်။ 
+
 3. **SYN Queue:** Kernel က ယာယီ Request Socket တစ်ခု ဖန်တီးပြီး **SYN Queue** ထဲ ထည့်ပါတယ်။ ပြီးရင် `SYN-ACK` ပြန်ပို့ပါတယ်။
+
 4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
-5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို Connection ကို consume လုပ်လို့ရပြီလို့ Notify လုပ်ပါတယ် ။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
+
+5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို Connection ကို consume လုပ်လို့ရပြီလို့ Notify လုပ်ပါတယ် ။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။ 
 
 ### What is Epoll
 
@@ -85,51 +88,30 @@ sequenceDiagram
 
 ### Questions For Interviews
 ဒိနေရာမှာ Request တခုလုံး ကို တခါတည်း ပို့တာလားဆိုရင် မှားပါတယ် ဘာလို့လဲဆိုတော့ Request တခုလုံးကို အကြီးအသေးပေါ်မူတည်ပြီး Chunkလေးတွေခွဲ ပို့ပါတယ်။ ဒီ လိုChunkလုပ်တာကို client ဖက်ကလုပ်ပြီးတော့ 
-Chunk Size လေးတွေကို တော့ MTU (Maximum Transmission Unit) ပေါ်မှာမူတည်ပြီးတွက်ချက်ပါတယ်။ 
-
-
----
-
-## Dissect in Network OSI Layers 
-
-ကျနော် ပြောခဲ့တဲ့ ဒီ Connection လမ်းကြောင်းကို OSI 7 Layers နဲ့ ယှဉ်ကြည့်ရင် ဒီလို မြင်ရပါမယ်။
-
-| OSI Layer | Functions | Log / Traces | Protocol Data Unit |
-| --- | --- | --- | --- |
-| **Layer 1: Physical** | Electrical / optical signal တွေ Cable ပေါ်မှာ သွားတယ်။ | Packet တွေ စတင် ထွက်ပေါ်လာတဲ့ အခြေခံ လမ်းကြောင်း လို့ပြောလို့ရတယ်။   | ဒီနေရာမှာ bits တွေပဲ 01001001 တွေပဲ သွားနေတာ |
-| **Layer 2: Data Link** | Data Frame တွေ တည်ဆောက်ပြီး NIC(Network Interface) ကျနော်ပြထားတဲ့ Log အရဆို (`lo`) ကနေ `softirq` နဲ့ CPU ဆီ ပို့တယ်။ | `lo: softirq on cpu 3` ဆိုပြီး CPU 3 ပေါ်မှာ ဖမ်းယူတာကို တွေ့ရတယ်။ | ဒီနေရာမှာ Frames လို့ခေါ်တယ် ဘာလို့လဲဆိုတော့ Frames က bits မဖြစ်ခင် မရောက်ခင် လိုအပ်တဲ့ Layer 7 - 2 မှာပါတဲ့  information တွေ Encapsulate လုပ်ထားလို့ လို့ပြောလို့ရတယ်။ Layer 2 ကအဓိကကတော့ Node တခုနဲ့ တခုပို့ဖို့ အတွက် အဓိက လုပ်တဲ့ နေရာပဲ။ MAC Address information တွေပါတယ် |
-| **Layer 3: Network** | Source နဲ့ Destination IP Address တွေကို ကြည့်ပြီး Routing လုပ်တယ်။ | `IP/TCP` Packet အဖြစ် လမ်းကြောင်း ခွဲပို့တယ်။ | ဒီနေရာမှာတော့ Packet တွေဖြစ်လာပြီ IP,ICMP လိုမျိုး Protocol တွေ အဓိက သုံးကြတယ် |
-| **Layer 4: Transport** | TCP က 0 ကနေ 65535 ကြားမှာရှိတဲ့ Port မှာ အလုပ်လုပ်ပါတယ်။  Handshake (`SYN`, `SYN-ACK`, `ACK`)၊ Queue တွေကို ထိန်းချုပ်တယ်။ Client နဲ့ Server ကြား Connection State (`CLOSE` → `SYN_SENT` → `SYN_RECV` → `ESTABLISHED`) ကို ထိန်းတယ်။  | `SYN QUEUE`, `ACCEPT QUEUE` နဲ့ `RECV QUEUE` လို့ Log တွေ မှာမြင်ရမယ်။ ACK PSH  နဲ့ Payload Data တွေ `rcvbuf`  ထဲ ဝင်လာတယ်။ ပြီးရင်တော့ Node.js / Express App ကို `epoll` notify လုပ်တာနဲ့  `accept()` function ကို invoke လုပ်ပြီ Accept Queue ကနေConnection ကို pop လုပ်လိုက်တာကို တွေ့ရမှာဖြစ်တယ် | ဒီနေရာမှာ တော့ TCP ကို Segments လို့ခေါ်ပြီး (UDP) ကိုတော့ Datagrams လို့ခေါ်တယ်  |
-| **Layer 5: Session** | ဒီနေရာမှာတော့ RPC လိုမျိုး Application နဲ့ ဆိုင်တဲ့ communication level တွေကို  manage လုပ်တယ် | -  | RPC |
-| **Layer 6: Presentation** | TLS Encryption/Decryption ကို manage လုပ်တယ် Data တွေ ကို သေချာFormat ပြန်စီတာမျိူး mime type လိုမျိုး တွေဘာ အမျိူးအစားဆိုဘာဆိုပြီး ပြတာမျိုး လုပ်ပေးတယ် |  |  TLS |
-| **Layer 7: Application** | တကယ့် Application တွေကို ဒီ Layer မှာ Serve လုပ်ကြပါတယ်။  | | HTTP, FTP,SSH  |
+Chunk Size လေးတွေကို တော့ MTU (Maximum Transmission Unit) ပေါ်မှာမူတည်ပြီးတွက်ချက်ပါတယ်။ အဲ့ လို ခနခနပို့တာဖြစ်တဲ့ အတွက် Server ဖက်ကလဲ read() ကိုခနခနခေါ် ရတာမို့ CPU ကလဲ အလုပ်များတတ်ပါတယ်။ 
 
 ---
+
 
 ## Lets Get hands on 
 
-ဒီExperiment မှာ Node.js server လေးတခုကို `bpftrace` နဲ့ probe လုပ်ထားတာပါ 
+ဒီ Experiment မှာ Node.js express server လေးတခုကို `bpftrace` နဲ့ probe လုပ်ထားတာပါ 
 
-### 1. Run ခဲ့တဲ့ Command များ
+အရင်ဦးဆုံး ဒီ experiment မစခင် bpftools သွင်းထားရပါမယ်။ 
+
+ပြီးရင်တော့ node.js server ကို start ပြီး အောက်မှာ ပြထားတဲ့ probe script လေးတွေကို run ကြည့်လိုရပါတယ်။ sudo access လိုပါလိမ့်မယ်။ 
+
+### 1. Probe your ports and servers
 
 ```bash
-# bpftrace script ကို execute permission ပေးပြီး port 3001 ကို trace လုပ်ခြင်း
+# change port to match your server port 
 sudo chmod +x traces/hand_shake_queue.bt
-sudo ./traces/hand_shake_queue.bt 3001
+sudo ./traces/hand_shake_queue.bt 3001 
 
+sudo chmod +x traces/queue.bt
+sudo ./traces/queue.bt 
 ```
-
-```bash
-# Port 3001 ရဲ့ queue အခြေအနေကို real-time စောင့်ကြည့်ခြင်း
-watch -n 0.1 'ss -lnt sport = :3001'
-
-```
-
-```bash
-# User-space network system call (epoll_wait, accept4 စတာတွေ) ကို strace နဲ့ စစ်လို့ရပါတယ်
-strace -e trace=network -p <pid>
-
-```
+Then Trigger your `curl` to localhost port 3001. Just simple request would 
 
 ### 2. Detailed `bpftrace` Log (`hand_shake_queue.bt`)
 
@@ -156,6 +138,11 @@ SEQ   PRB         +ms         Δus  EVENT
 
 ```
 
+### Context Switching 
+
+Log ထဲမှာ ကျွန်တော်တို့ သတိထားမိတဲ့ အချက်က Kernel ဘက်က အလုပ်တွေ (`#6` မှာ `9μs`၊ `#10` မှာ `2μs`) ဟာ Microsecond အနည်းငယ်ပဲ ကြာပေမဲ့، `#16` မှာ Node.js MainThread က Accept Queue ထဲကနေ Connection ဆွဲထုတ်ဖို့ နိုးလာတဲ့ အချိန်က `594μs` ကြာပါတယ်။ ဒါဟာ Kernel က အရမ်းမြန်ပြီး User-space App ဘက်မှာ Context Switch / Event Loop ကြောင့် အချိန်ပိုကြာနိုင်တယ် ဆိုတာကို ပြနေတာပါ။
+
+
 ### 3. Simplified Queue Log (`queue.bt`)
 
 ```text
@@ -166,10 +153,19 @@ SEQ   PRB         +ms         Δus  EVENT
 ------------------------------------------------------------
 
 ```
-
-Log ထဲမှာ ကျွန်တော်တို့ သတိထားမိတဲ့ အချက်က Kernel ဘက်က အလုပ်တွေ (`#6` မှာ `9μs`၊ `#10` မှာ `2μs`) ဟာ Microsecond အနည်းငယ်ပဲ ကြာပေမဲ့، `#16` မှာ Node.js MainThread က Accept Queue ထဲကနေ Connection ဆွဲထုတ်ဖို့ နိုးလာတဲ့ အချိန်က `594μs` ကြာပါတယ်။ ဒါဟာ Kernel က အရမ်းမြန်ပြီး User-space App ဘက်မှာ Context Switch / Event Loop ကြောင့် အချိန်ပိုကြာနိုင်တယ် ဆိုတာကို ပြနေတာပါ။
+ဒီ Log ကတော့ Epoll ကနေ notify လုပ်လိုက်တာကို ပြထားတာပါ။
 
 ---
+တခြား နောက်ထပ်command ကတော့ `ss`  ကိုသုံးပြီး queue တွေရဲ့ Send/Rcv ကိုကြည့်လို့ရပါသေးတယ်။
+```bash
+watch -n 0.1 'ss -lnt sport = :3001'
+
+```
+တခြား နောက်ထပ်command ကတော့ `strace`  ကိုသုံးပြီး  User-space network system call (epoll_wait, accept4 စတာတွေ) ကို strace နဲ့ စစ်လို့ရပါတယ်။ 
+```bash
+strace -e trace=network -p <pid>
+
+```
 
 ## Configs Good to Know (သိထားသင့်တဲ့ Kernel Config များ)
 
@@ -182,21 +178,24 @@ Traffic များလာတဲ့ Server တွေမှာ Linux Default Limi
 | `net.ipv4.tcp_rmem` | `4096 87380 6291456` | `4096 87380 16777216` | TCP Receive Buffer ရဲ့ Min, Default, Max Size တွေ ဖြစ်ပါတယ်။ App က `read()` မခေါ်ခင် Data ပိုများများ Buffer ထဲ ထည့်ထားနိုင်အောင် Max ကို တိုးပေးနိုင်ပါတယ်။ |
 | `net.ipv4.tcp_tw_reuse` | `0` | `1` | `TIME_WAIT` ဖြစ်နေတဲ့ Socket တွေကို Outgoing Connection အသစ်တွေအတွက် ပြန်သုံးခွင့် ပေးပါတယ်။ |
 
-> **သတိပြုရန် အချက်:** အမှန်တကယ် အသုံးဝင်တဲ့ Accept Queue Size ဟာ `min(app_listen_backlog, net.core.somaxconn)` ဖြစ်ပါတယ်။ ဒါကြောင့် App ထဲမှာ `65535` လို့ ပေးထားပြီး `somaxconn` က `4096` ပဲ ရှိနေရင် `4096` ပဲ ရပါမယ်။
+> **သတိပြုရန် အချက်:** အမှန်တကယ် အသုံးဝင်တဲ့ Accept Queue Size ဟာ  `app_listen_backlog` နဲ့ `net.core.somaxconn` ဆိုရင် နည်းတဲ့ value ကိုပဲယူရမှာ ဖြစ်ပါတယ်။ ဒါကြောင့် App ထဲမှာ `65535` လို့ ပေးထားပြီး `somaxconn` က `4096` ပဲ ရှိနေရင် `4096` ပဲ ရပါမယ်။
 
 ---
 
 ## Summary (အနှစ်ချုပ်)
 
-* TCP 3-way Handshake (`SYN` → `SYN-ACK` → `ACK`) တစ်ခုလုံးကို **Linux Kernel** ကပဲ ကိုင်တွယ်ပြီး အဲဒီအချိန်မှာ သင့် Application က အိပ်ပျော်နေတုန်း (မနိုးသေး) ဖြစ်ပါတယ်။
+* TCP 3-way Handshake (`SYN` → `SYN-ACK` → `ACK`) တစ်ခုလုံးကို **Linux Kernel** ကပဲ ကိုင်တွယ်ပြီး အဲဒီအချိန်မှာ ကျနော် တို့ Application က sleep နေမှာ ဖြစ် ပါတယ် ဖြစ်ပါတယ်။
 * **SYN Queue** (Half-open connection များ) နဲ့ **Accept Queue** (Handshake ပြီးသွားပြီး `accept()` စောင့်နေသော connection များ) ဆိုပြီး Queue နှစ်ခု သီးခြား ရှိပါတယ်။
 * Handshake ပြီးတာနဲ့ Kernel က Accept Queue ထဲ ထည့်ပြီး Event Loop (`epoll` / `libuv`) ကို လှမ်းနှိုးပါတယ်။
 * Kernel လုပ်ဆောင်ချက်တွေက Microsecond အနည်းငယ်သာ ကြာပေမဲ့ Application ဘက်က `accept()` ခေါ်ဖို့ နှေးနေရင် Queue ပြည့်ပြီး Connection တွေ Drop ဖြစ်သွားနိုင်ပါတယ်။
-* `bpftrace` လို eBPF Tool တွေသုံးခြင်းဖြင့် အောက်ခြေ Kernel အဆင့်မှာ တကယ်ဖြစ်ပျက်နေတဲ့ အခြေအနေကို ရှင်းရှင်းလင်းလင်း မြင်တွေ့နိုင်ပါတယ်။
+
 
 ---
+## Repo 
+[Repository Link](https://github.com/winhtaikaung/bpf-tcp-probe-node)
+---
 
-## References (ကိုးကားရန် Link များ)
+## References 
 
 1. [bpftrace Reference Guide](https://github.com/iovisor/bpftrace/blob/master/docs/reference_guide.md)
 2. [Linux Kernel TCP / IP Sysctl Documentation](https://www.kernel.org/doc/Documentation/networking/ip-sysctl.txt)
