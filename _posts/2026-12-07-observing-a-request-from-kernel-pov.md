@@ -40,6 +40,8 @@ image:
 4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection ပြည့်စုံပြီ (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
 5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို လှမ်းနှိုးပါတယ်။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
 
+
+
 ### Sequence Diagram 
 
 ```mermaid
@@ -72,18 +74,23 @@ sequenceDiagram
     App->>Kernel: Calls accept()
     Kernel-->>App: Pops connected socket from Accept Queue
 ```
+
+### Questions For Interviews
+ဒိနေရာမှာ Request တခုလုံး ကို တခါတည်း ပို့တာလားဆိုရင် မှားပါတယ် ဘာလို့လဲဆိုတော့ Request တခုလုံးကို Chunkလေးတွေခွဲ ပို့ပါတယ်။ 
+
+
 ---
 
 ## Dissect in Network OSI Layers 
 
 ကျနော် ပြောခဲ့တဲ့ ဒီ Connection လမ်းကြောင်းကို OSI 7 Layers နဲ့ ယှဉ်ကြည့်ရင် ဒီလို မြင်ရပါမယ်။
 
-| OSI Layer | Functions | Log / Traces |
-| --- | --- | --- |
-| **Layer 1: Physical** | Electrical / optical signal တွေ Cable (သို့မဟုတ် virtual `lo` path) ပေါ်မှာ သွားတယ်။ | Packet တွေ စတင် ထွက်ပေါ်လာတဲ့ အခြေခံ လမ်းကြောင်း။ |
-| **Layer 2: Data Link** | Data Frame တွေ တည်ဆောက်ပြီး Interface (`lo`) ကနေ `softirq` နဲ့ CPU ဆီ ပို့တယ်။ | `lo: softirq on cpu 3` ဆိုပြီး CPU 3 ပေါ်မှာ ဖမ်းယူတာကို တွေ့ရတယ်။ |
-| **Layer 3: Network** | Source နဲ့ Destination IP Address တွေကို ကြည့်ပြီး Routing လုပ်တယ်။ | `IP/TCP` Packet အဖြစ် လမ်းကြောင်း ခွဲပို့တယ်။ |
-| **Layer 4: Transport** | TCP Port (`3001`) နဲ့ Handshake (`SYN`, `SYN-ACK`, `ACK`)၊ Queue တွေကို ထိန်းချုပ်တယ်။ | `SYN QUEUE`, `tcp_v4_send_synack`, `tcp_check_req`, `ACCEPT QUEUE` နဲ့ `RECV QUEUE` (`448 bytes`) တွေမှာ အလုပ်လုပ်တယ်။ |
+| OSI Layer | Functions | Log / Traces | Protocol Data Unit |
+| --- | --- | --- | --- |
+| **Layer 1: Physical** | Electrical / optical signal တွေ Cable ပေါ်မှာ သွားတယ်။ | Packet တွေ စတင် ထွက်ပေါ်လာတဲ့ အခြေခံ လမ်းကြောင်း လို့ပြောလို့ရတယ်။   |ဒီနေရာမှာ bits တွေပဲ 01001001 တွေပဲ သွားနေတာ |
+| **Layer 2: Data Link** | Data Frame တွေ တည်ဆောက်ပြီး NIC(Network Interface) ကျနော်ပြထားတဲ့ Log အရဆို (`lo`) ကနေ `softirq` နဲ့ CPU ဆီ ပို့တယ်။ | `lo: softirq on cpu 3` ဆိုပြီး CPU 3 ပေါ်မှာ ဖမ်းယူတာကို တွေ့ရတယ်။ | ဒီနေရာမှာ Frames လို့ခေါ်တယ် ဘာလို့လဲဆိုတော့ Frames က bits မဖြစ်ခင် မရောက်ခင် လိုအပ်တဲ့ Layer 7 - 2 မှာပါတဲ့  information တွေ Encapsulate လုပ်ထားလို့ လို့ပြောလို့ရတယ်။ Layer 2 ကအဓိကကတော့ Node တခုနဲ့ တခုပို့ဖို့ အတွက် အဓိက လုပ်တဲ့ နေရာပဲ။ MAC Address information တွေပါတယ် |
+| **Layer 3: Network** | Source နဲ့ Destination IP Address တွေကို ကြည့်ပြီး Routing လုပ်တယ်။ | `IP/TCP` Packet အဖြစ် လမ်းကြောင်း ခွဲပို့တယ်။ | ဒီနေရာမှာတော့ Packet တွေဖြစ်လာပြီ  |
+| **Layer 4: Transport** | TCP Port (`3001`) နဲ့ Handshake (`SYN`, `SYN-ACK`, `ACK`)၊ Queue တွေကို ထိန်းချုပ်တယ်။ | `SYN QUEUE`, `tcp_v4_send_synack`, `tcp_check_req`, `ACCEPT QUEUE` နဲ့ `RECV QUEUE` (`448 bytes`) တွေမှာ အလုပ်လုပ်တယ်။ | ဒီနေရာမှာ တော့ TCP ကို Segments လို့ခေါ်ပြီး (UDP) ကိုတော့ Datagrams လို့ခေါ်တယ်  |
 | **Layer 5: Session** | Client နဲ့ Server ကြား Connection State (`CLOSE` → `SYN_SENT` → `SYN_RECV` → `ESTABLISHED`) ကို ထိန်းတယ်။ | `inet_sock_set_state` ကနေ State ပြောင်းလဲမှုတွေကို ဖမ်းယူတယ်။ |
 | **Layer 6: Presentation** | ပို့လိုက်တဲ့ HTTP Byte Stream (`500 bytes` / `448 bytes`) ကို Data format အနေနဲ့ သယ်ဆောင်တယ်။ | `ACK PSH` နဲ့ Payload Data တွေ `rcvbuf`  ထဲ ဝင်လာတယ်။ |
 | **Layer 7: Application** | Node.js / Express App က `epoll` နိုးလာပြီး `accept()` function ကို invoke လုပ်ပြီ Accept Queue ကနေConnection ကို pop လုပ်လိုက်တာကို တွေ့ရမှာဖြစ်တယ် | `[NODE] MainThread (pid 19496) popped connection from accept queue` ဆိုပြီး တွေ့ရတယ်။ |
