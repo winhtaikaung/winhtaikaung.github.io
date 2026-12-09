@@ -35,9 +35,8 @@ image:
 ဒီနေရာမှာ Kernelထဲက  namespaces တွေအကြောင်းကို နည်းနည်းရှင်ိးပြချင်ပါတယ်။ Linux Kernel မှာ သူ့သက်ဆိုင်ရာ Function အလိုက် namespaces တွေခွဲထားပါတယ်။ 
 TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ်ဆောင်တာဖြစ်ပြီး ဘာလို့လဲဆိုတော့ Socket listing တွေ Routing Table, Connection Tracking Table တွေ စတဲ့ networking နဲ့ ဆိုင်တာ မှန်သမျှ Kernelကအဲ့ထဲမှာပဲ ကြည့်ပါတယ်။ 
 
-### Packet ကနေ Request တခု ဘယ်လို ဖြစ်လာလဲ
+### Packet ကနေ Request တခု မဖြစ်ခင်ဘာတွေဖြစ်လဲ 
 
-ကျနော်တို့ လုပ်မယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ 
 
 1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ ဒီအချိန်မှာ Server ကတော့ port တခုမှာ Listen လုပ်ပြီး တာနဲ့  Epoll မှာ Event Register လုပ်လိုက်ပါတယ်။ ပြီးရင် Epoll ကို  Notify လုပ်ဖို့ ပြောထားတယ်။ ပြီးတာ နဲ့ Application server က `epoll_wait()` ခေါ်လိုက်တာနဲ့ Kernel က CPU save ရအောင် -1 နဲ့ sleep လုပ်ထားပြီး event notify ရှီမှပြန်နှိုးမှာပါ။ 
 2. **Kernel Network Stack နဲ့ `irq`:** Server ဖက်ခြမ်း မှာတော့ Packet တွေ NIC ကို ရောက်လာတာနဲ့ NIC ကသူ့ရဲ့ system ram ထဲ ကတဆင့် တိုက်ရိုက် Memory ပေါ်ကိုတင်ပါတယ်။ ဒီနေရာမှာ CPUလုံးဝ မပါဝင်သေးပါဘူး။ packet တွေကို memory ပေါ်မှာ နေရာချထားပြီးတာနဲ့ NIC Driver က  CPU ကို လက်လှမ်းတို့ တာပေါ့ အဲ့ လိုလုပ်တာကို`irq` (Interrupt)လုပ်တယ်လို့ခေါ်တယ် ၊ အဲ့ဒီမှာ CPUက လုပ်လက်စ အလုပ်တွေပစ်ချပြီး  နဲ့ Memory ပေါ်က packet တွေ ကို Network Stack ထဲ ထည့်ပါတယ်။ ပြီးရင်တော့ irq ထပ်လုပ် ပြီး နောက်ထပ်လာမယ့် packet တွေ အတွက် memory ပေါ်မှာ နေရာထပ်ပြင်ဆင်ပါတယ်။ 
@@ -46,7 +45,7 @@ TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ�
 
 4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
 
-5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို Connection ကို consume လုပ်လို့ရပြီလို့ Notify လုပ်ပါတယ် ။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။ 
+5. **Appplication:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို Connection ကို consume လုပ်လို့ရပြီလို့ Notify လုပ်ပါတယ် ။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။ 
 
 ### What is Epoll
 
@@ -156,12 +155,16 @@ Log ထဲမှာ ကျွန်တော်တို့ သတိထား�
 ဒီ Log ကတော့ Epoll ကနေ notify လုပ်လိုက်တာကို ပြထားတာပါ။
 
 ---
-တခြား နောက်ထပ်command ကတော့ `ss`  ကိုသုံးပြီး queue တွေရဲ့ Send/Rcv ကိုကြည့်လို့ရပါသေးတယ်။
+တခြား နောက်ထပ် အသုံးဝင်တဲ့ command ကတော့ `ss` နဲ့ `strace` ပါ
+
+`ss` ကိုသုံးပြီး queue တွေရဲ့ Send/Rcv ကိုကြည့်လို့ရပါသေးတယ်။
+
 ```bash
 watch -n 0.1 'ss -lnt sport = :3001'
 
 ```
 တခြား နောက်ထပ်command ကတော့ `strace`  ကိုသုံးပြီး  User-space network system call (epoll_wait, accept4 စတာတွေ) ကို strace နဲ့ စစ်လို့ရပါတယ်။ 
+
 ```bash
 strace -e trace=network -p <pid>
 
@@ -182,7 +185,7 @@ Traffic များလာတဲ့ Server တွေမှာ Linux Default Limi
 
 ---
 
-## Summary (အနှစ်ချုပ်)
+## Summary 
 
 * TCP 3-way Handshake (`SYN` → `SYN-ACK` → `ACK`) တစ်ခုလုံးကို **Linux Kernel** ကပဲ ကိုင်တွယ်ပြီး အဲဒီအချိန်မှာ ကျနော် တို့ Application က sleep နေမှာ ဖြစ် ပါတယ် ဖြစ်ပါတယ်။
 * **SYN Queue** (Half-open connection များ) နဲ့ **Accept Queue** (Handshake ပြီးသွားပြီး `accept()` စောင့်နေသော connection များ) ဆိုပြီး Queue နှစ်ခု သီးခြား ရှိပါတယ်။
