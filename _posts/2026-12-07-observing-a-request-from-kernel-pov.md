@@ -28,17 +28,20 @@ image:
 
 ## Problem of Observability Gap 
 
-ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို မမြင်ရပါဘူး။ ကျနော်တို့ က မမြင်ရတဲ့ အပိုင်းကိုလေ့လာမှာပါ။ 
+ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို သာမာန်ဆို မြင်နိုင်ဖို့ တော့ခက်ပါတယ်။ ဒီနေရာမှာ BPF tools လေးတွေကတော့ kernel ကို Access လုပ်ဖို့ တည်ဆောက်ထားတာဖြစ်လို့ သူတို့ ကိုသုံးပြီး တော့ Probe နဲ့ ကြည့်လို့ရပါတယ်။ ဒီနေရာမှာစာရှည်မှာ စိုးလို့ kernelspace, userspace တွေကိုချန်လှပ်ထားပါ့မယ်။
 
-### Network Cable တွေ ကနေ Request တခု ဘယ်လို ဖြစ်လာလဲ
+### Request တခု ဘယ်လို ဖြစ်လာလဲ
 
-1. **Cable / Wire ပေါ်က Signal:**  `curl` ခိုင်းလိုက်တာနဲ့  Client ဘက်ကနေ TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ 
+ကျနော်တို့ ပြောမယ့် ဟာက Network Layer (L4) ကနေ Application Layer L7 ထဲ ကို Request တခုဘယ်လိုရောက်လာလဲ ဆိုတာကိုပြောမှာပါ။ စာတွေရှည်မှာစိုးလို့ Layer 1 - 3 ထဲမှာ ဖြစ်
+
+1. **Cable / Wire ပေါ်က Signal:**  `curl` လိုမျိုး Request ပို့တဲ့  Client ဘက်ကနေ တကယ့် Request မထွက်လာခင်မှာ  TCP `SYN` Packet တစ်ခု ထွက်လာပြီး Network Cable (သို့မဟုတ် Loopback `lo` Interface) ကနေတစ်ဆင့် Server ဘက်ကို ရောက်လာပါတယ်။ 
 2. **Kernel Network Stack နဲ့ `softirq`:** Packet ရောက်လာတာနဲ့ Linux Kernel က `softirq` (Software Interrupt) နဲ့ ဖမ်းယူပြီး Network Stack ထဲ ထည့်ပါတယ်။
 3. **SYN Queue:** Kernel က ယာယီ Request Socket တစ်ခု ဖန်တီးပြီး **SYN Queue** ထဲ ထည့်ပါတယ်။ ပြီးရင် `SYN-ACK` ပြန်ပို့ပါတယ်။
 4. **Accept Queue:** Client ဘက်က နောက်ဆုံး `ACK` ပြန်ပို့လာတဲ့အခါ Kernel က စစ်ဆေးပြီး Connection ပြည့်စုံပြီ (`ESTABLISHED`) ဆိုတာနဲ့ **Accept Queue** ထဲ ရွှေ့ပေးလိုက်ပါတယ်။
 5. **App ဆီ ရောက်ခြင်း:** Data တွေ ပါလာရင် Receive Buffer (`rcvbuf`) ထဲ ထည့်ပြီး၊ `epoll` ကနေတစ်ဆင့် Node.js Main Thread ကို လှမ်းနှိုးပါတယ်။ အဲဒီနောက်မှ App က `accept()` ခေါ်ပြီး Connection ကို ဆွဲထုတ်ယူပါတယ်။
 
-### Sequence နဲ့ ဒီလိုမြင်ရမှာပါ။
+### Sequence Diagram 
+
 ```mermaid
 
 sequenceDiagram
@@ -71,25 +74,25 @@ sequenceDiagram
 ```
 ---
 
-## Dissect in Network OSI Layers (OSI Layer အလိုက် ခွဲခြမ်းစိတ်ဖြာခြင်း)
+## Dissect in Network OSI Layers 
 
-ကျွန်တော်တို့ ကြည့်နေတဲ့ ဒီ Connection လမ်းကြောင်းကို OSI 7 Layers နဲ့ ယှဉ်ကြည့်ရင် ဒီလို မြင်ရပါမယ်။
+ကျနော် ပြောခဲ့တဲ့ ဒီ Connection လမ်းကြောင်းကို OSI 7 Layers နဲ့ ယှဉ်ကြည့်ရင် ဒီလို မြင်ရပါမယ်။
 
-| OSI Layer | ဒီ Case မှာ ဘာလုပ်ဆောင်လဲ | Log / Trace ထဲမှာ ဘယ်လို တွေ့ရလဲ |
+| OSI Layer | Functions | Log / Traces |
 | --- | --- | --- |
 | **Layer 1: Physical** | Electrical / optical signal တွေ Cable (သို့မဟုတ် virtual `lo` path) ပေါ်မှာ သွားတယ်။ | Packet တွေ စတင် ထွက်ပေါ်လာတဲ့ အခြေခံ လမ်းကြောင်း။ |
-| **Layer 2: Data Link** | Frame တွေ တည်ဆောက်ပြီး Interface (`lo`) ကနေ `softirq` နဲ့ CPU ဆီ ပို့တယ်။ | `lo: softirq on cpu 3` ဆိုပြီး CPU 3 ပေါ်မှာ ဖမ်းယူတာကို တွေ့ရတယ်။ |
+| **Layer 2: Data Link** | Data Frame တွေ တည်ဆောက်ပြီး Interface (`lo`) ကနေ `softirq` နဲ့ CPU ဆီ ပို့တယ်။ | `lo: softirq on cpu 3` ဆိုပြီး CPU 3 ပေါ်မှာ ဖမ်းယူတာကို တွေ့ရတယ်။ |
 | **Layer 3: Network** | Source နဲ့ Destination IP Address တွေကို ကြည့်ပြီး Routing လုပ်တယ်။ | `IP/TCP` Packet အဖြစ် လမ်းကြောင်း ခွဲပို့တယ်။ |
 | **Layer 4: Transport** | TCP Port (`3001`) နဲ့ Handshake (`SYN`, `SYN-ACK`, `ACK`)၊ Queue တွေကို ထိန်းချုပ်တယ်။ | `SYN QUEUE`, `tcp_v4_send_synack`, `tcp_check_req`, `ACCEPT QUEUE` နဲ့ `RECV QUEUE` (`448 bytes`) တွေမှာ အလုပ်လုပ်တယ်။ |
 | **Layer 5: Session** | Client နဲ့ Server ကြား Connection State (`CLOSE` → `SYN_SENT` → `SYN_RECV` → `ESTABLISHED`) ကို ထိန်းတယ်။ | `inet_sock_set_state` ကနေ State ပြောင်းလဲမှုတွေကို ဖမ်းယူတယ်။ |
-| **Layer 6: Presentation** | ပို့လိုက်တဲ့ HTTP Byte Stream (`500 bytes` / `448 bytes`) ကို Data format အနေနဲ့ သယ်ဆောင်တယ်။ | `ACK PSH` နဲ့ Payload Data တွေ `rcvbuf` (`131072` bytes capacity) ထဲ ဝင်လာတယ်။ |
-| **Layer 7: Application** | Node.js / Express App က `epoll` နိုးလာပြီး `accept()` ခေါ်ကာ Request ကို လက်ခံ ကိုင်တွယ်တယ်။ | `[NODE] MainThread (pid 19496) popped connection from accept queue` ဆိုပြီး တွေ့ရတယ်။ |
+| **Layer 6: Presentation** | ပို့လိုက်တဲ့ HTTP Byte Stream (`500 bytes` / `448 bytes`) ကို Data format အနေနဲ့ သယ်ဆောင်တယ်။ | `ACK PSH` နဲ့ Payload Data တွေ `rcvbuf`  ထဲ ဝင်လာတယ်။ |
+| **Layer 7: Application** | Node.js / Express App က `epoll` နိုးလာပြီး `accept()` function ကို invoke လုပ်ပြီ Accept Queue ကနေConnection ကို pop လုပ်လိုက်တာကို တွေ့ရမှာဖြစ်တယ် | `[NODE] MainThread (pid 19496) popped connection from accept queue` ဆိုပြီး တွေ့ရတယ်။ |
 
 ---
 
-## Commands and Logs (အသုံးပြုခဲ့တဲ့ Command များနဲ့ Log များ)
+## Lets Get hands on 
 
-ကျွန်တော်တို့ ဒီစမ်းသပ်မှုမှာ `bpftrace` နဲ့ အခြား Tool တွေကို သုံးခဲ့ပါတယ်။
+ဒီExperiment မှာ Node.js server လေးတခုကို `bpftrace` နဲ့ probe လုပ်ထားတာပါ 
 
 ### 1. Run ခဲ့တဲ့ Command များ
 
@@ -101,19 +104,13 @@ sudo ./traces/hand_shake_queue.bt 3001
 ```
 
 ```bash
-# အခြား Terminal တစ်ခုကနေ HTTP request လှမ်းပို့ကြည့်ခြင်း
-curl -v http://localhost:3001
-
-```
-
-```bash
 # Port 3001 ရဲ့ queue အခြေအနေကို real-time စောင့်ကြည့်ခြင်း
 watch -n 0.1 'ss -lnt sport = :3001'
 
 ```
 
 ```bash
-# User-space network system call (epoll_wait, accept4 စတာတွေ) ကို strace နဲ့ စစ်ခြင်း
+# User-space network system call (epoll_wait, accept4 စတာတွေ) ကို strace နဲ့ စစ်လို့ရပါတယ်
 strace -e trace=network -p <pid>
 
 ```
@@ -188,5 +185,5 @@ Traffic များလာတဲ့ Server တွေမှာ Linux Default Limi
 1. [bpftrace Reference Guide](https://github.com/iovisor/bpftrace/blob/master/docs/reference_guide.md)
 2. [Linux Kernel TCP / IP Sysctl Documentation](https://www.kernel.org/doc/Documentation/networking/ip-sysctl.txt)
 3. [RFC 793: Transmission Control Protocol](https://datatracker.ietf.org/doc/html/rfc793)
-4. [Brendan Gregg's Linux Performance](http://www.brendangregg.com/linuxperf.html)
+4. [Brendan Gregg's Linux Performance](https://www.brendangregg.com/linuxperf.html)
 5. [Node.js libuv Design Overview](https://docs.libuv.org/en/v1.x/design.html)
