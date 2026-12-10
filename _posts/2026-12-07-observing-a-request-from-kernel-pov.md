@@ -9,7 +9,7 @@ pin: true
 math: true
 mermaid: true
 image:
- path: https://images.unsplash.com/photo-1529078155058-5d716f45d604
+ path: https://images.unsplash.com/photo-1544197150-b99a580bb7a8?q=80&w=2070&auto=format
  alt: data-tables 
  
 ---
