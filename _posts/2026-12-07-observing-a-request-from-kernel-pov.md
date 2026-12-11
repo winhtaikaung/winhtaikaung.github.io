@@ -1,10 +1,10 @@
 ---
 title:  Observing tcp hand shake of a request with bpf
-description: About the reque
+description: Approaching TCP handshake from kernel perspective
 author: win
 date: 2026-12-07 11:33:00 +0800
 categories: [Request, TCP ]
-tags: [Request,TCP, bpf,]
+tags: [Request,TCP, bpf]
 pin: true
 math: true
 mermaid: true
@@ -16,11 +16,12 @@ image:
 
 # TCP Handshake တခု ကို bpf tools အသုံးပြု၍ လေ့လာခြင်း 
 
-ကျွန်တော်ကိုယ် တိုင် လဲ အရင်က `curl` နဲ့ပဲဖြစ်ဖြစ်၊ Browser နဲ့ပဲဖြစ်ဖြစ် Server တစ်ခုကို လှမ်းချိတ်လိုက်ရင် App ထဲက `app.get()` ဒါမှမဟုတ် `connection` event ကနေ စတယ်လို့ ထင်တတ်ကြပါတယ်။ တကယ်တော့ အဲဒီမတိုင်ခင်မှာ Network Cable ထဲကနေ Linux Kernel ထဲအထိ အဆင့်ပေါင်းများစွာ ဖြတ်သန်းခဲ့ရပါတယ်။
+*စကားဦး* 
+ဒီ Article ကတော့ အဓိက အခု AI ခေတ်မှာ Backend တခုရေးသားတယ် Server side code တွေရေးရတာဟာ အရမ်းလွယ်ကူမြန်ဆန်တယ်လို့ ပြောလို့ရတဲ့ အနေအထားတခုရောက် နေပြီလို့ပြောလို့ရတယ်။ သို့ပေမယ့် တခါတရံ အခြေခံလေးတွေကို သတိမမူမိပဲ ကျော်သွားတတ်ကြပါတယ်။  ကျွန်တော်ကိုယ် တိုင် လဲ အရင်က `curl` နဲ့ပဲဖြစ်ဖြစ်၊ Browser နဲ့ပဲဖြစ်ဖြစ် Server တစ်ခုကို လှမ်းချိတ်လိုက်ရင် App ထဲက `app.get()` ဒါမှမဟုတ် `connection` event ကနေ စတယ်လို့ ထင်ဘူးခဲ့တယ်။ တယောက်နဲ့ တယောက် တူချင်မှတူမယ် ကျနော်ကျ ဘာလို့လဲဆိုတော့ Backend တခုကို Abstraction တွေ အများကြီး ကို လုပ်ထားတဲ့ Framework တွေ language တွေ နဲ့ လေ့လာခဲ့ ရလို့လဲပါတယ် အလုပ်သဘာဝအရလဲ မလိုအပ်သလိုဖြစ်နေတာပေါ့။
 
 ဒီလို အသေးစိတ်တွေကို ကိုယ်တိုင် ပြဿနာ မတက်ဖူးသေးဘဲ၊ ကိုယ်တိုင် မကြုံဖူးသေးဘဲ ဘယ်သူမှ ကြိုပြောမပြတတ်ကြပါဘူး။ *Connection* တွေ နှေးတာ၊ Timeout ဖြစ်တာ၊ ဒါမှမဟုတ် Load များလာတဲ့အခါ Connection တွေ Drop ဖြစ်သွားတာမျိုး ကြုံမှသာ "ဪ... အောက်ခြေမှာ ဒါတွေ ဖြစ်နေတာပါလား" ဆိုပြီး သတိထားမိကြတာပါ။
 
-ဒီနေ့တော့ bpf tools ကို သုံးပြီး Port `3001` မှာ Runနေတဲ့ Node.js Backend Server တစ်ခုဆီ Request တစ်ခု ဘယ်လို ရောက်လာလဲ Request ကနေ ဆိုတာထက် Packet တွေ ကို Linux Kernel တခုက ဘယ်လိုmanage လုပ်လဲ ကြည့်ကြမယ်။ 
+ဒါကြောင့် ဒီနေ့တော့ bpf tools ကို သုံးပြီး Runနေတဲ့ Node.js Backend Server တစ်ခုဆီ Request တစ်ခု ဘယ်လို ရောက်လာလဲ Request ကနေ ဆိုတာထက် Packet တွေ ကို Linux Kernel တခုက ဘယ်လိုmanage လုပ်လဲ ကြည့်ကြမယ်။ 
 
 ဒီ Experiment မှာ သုံးထားတဲ့ Code တွေ ကို AI သုံးပြီး ရေးသားထားပါတယ် ။
 
@@ -28,11 +29,11 @@ image:
 
 ## Problem of Observability Gap 
 
-ဒီလို မျိုးတွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ အလုပ်တွေကို ပြပေးနိုင်ပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို သာမာန်ဆို မြင်နိုင်ဖို့ တော့ခက်ပါတယ်။ ဒီနေရာမှာ BPF tools လေးတွေကတော့ kernel ကို Access လုပ်ဖို့ တည်ဆောက်ထားတာဖြစ်လို့ သူတို့ ကိုသုံးပြီး တော့ Probe နဲ့ ကြည့်လို့ရပါတယ်။ 
+ဒီလို မျိုးအသေးစိတ်တွေ ကို သိချင်ပေမယ့် ကျွန်တော်တို့ ကြုံရတဲ့ အဓိက ပြဿနာက Observability Gap ပါ။ အများအားဖြင့် တော့ Request တခုလုပ်တိုင်း TCP Handshake 3 way လုပ်တယ် အဲ့ဒီအတွက် နှေးစေတယ် ဒီလောက်ပဲ အပေါ်ယံပဲ သိတယ် အလုပ်သဘာဝအရလဲ သိဖို့မလို သလိုဖြစ်နေတာလဲ ပါတာကိုး ပြသနာ အများစု က Server Application log တွေ၊ Debnugging Tool တွေက App ဆီ ရောက်ပြီးမှ သိရပေမဲ့၊ Network ထဲက Packet တစ်ခုဟာ Linux Kernel ထဲမှာ ဘယ်လို File Descriptor / Socket ဖြစ်လာလဲ၊ SYN Queue နဲ့ Accept Queue တွေမှာ ဘယ်လောက် ကြာနေလဲ၊ ဘယ်နေရာမှာ နှေးနေလဲ ဆိုတာကို သာမာန်ဆို မြင်နိုင်ဖို့ တော့ခက်ပါတယ်။ ဒီနေရာမှာ BPF tools တွေကတော့ kernel ကို Access လုပ်ဖို့ တည်ဆောက်ထားတာဖြစ်လို့ သူတို့ ကိုသုံးပြီး တော့ Probe နဲ့ ကြည့်လို့ရပါတယ်။ 
 
 ---
 
-ဒီနေရာမှာ Kernelထဲက  namespaces တွေအကြောင်းကို နည်းနည်းရှင်ိးပြချင်ပါတယ်။ Linux Kernel မှာ သူ့သက်ဆိုင်ရာ Function အလိုက် namespaces တွေခွဲထားပါတယ်။ 
+ဒီနေရာမှာ Kernelထဲက  namespaces တွေအကြောင်းကို နည်းနည်းရှင်ိးပြချင်ပါတယ်။ Linux Kernel မှာ သူ့သက်ဆိုင်ရာ Function အလိုက် namespaces တွေခွဲထားပါတယ်။ namespaces တွေ ကို Access လုပ်ခွင့် ရှိတာလဲရှိမယ် မရှိတာလဲ ရှိနိုင်တယ်။ 
 TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ်ဆောင်တာဖြစ်ပြီး ဘာလို့လဲဆိုတော့ Socket listing တွေ Routing Table, Connection Tracking Table တွေ စတဲ့ networking နဲ့ ဆိုင်တာ မှန်သမျှ Kernelကအဲ့ထဲမှာပဲ ကြည့်ပါတယ်။ 
 
 ### Packet ကနေ Request တခု မဖြစ်ခင်ဘာတွေဖြစ်လဲ 
@@ -49,7 +50,7 @@ TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ�
 
 ### What is Epoll
 
-Epoll ဆိုတာက Event Polling System ကိုခေါ်တာပါ။  Kernel ထဲမှာRegister လုပ်ထားသမျှ Event တွေ အကုန်လုံး ကို စောင့်တယ် Eventတခုဖြစ်လာရင် notify လုပ်ပေးပါတယ်။ 
+Epoll ဆိုတာက Event Polling System ကိုခေါ်တာပါ။  Kernel ထဲမှာ Register လုပ်ထားသမျှ Event တွေ အကုန်လုံး ကို စောင့်တယ် Eventတခုဖြစ်လာရင် notify လုပ်ပေးပါတယ်။ 
 မျက်လုံးထဲ မြင်အောင် ပြောရရင် Register Event ရှိရင် လာပြောမယ် မရှိရင် လာမပြောဘူး။  
 
 ### Sequence Diagram 
@@ -89,6 +90,8 @@ sequenceDiagram
 ဒိနေရာမှာ Request တခုလုံး ကို တခါတည်း ပို့တာလားဆိုရင် မှားပါတယ် ဘာလို့လဲဆိုတော့ Request တခုလုံးကို အကြီးအသေးပေါ်မူတည်ပြီး Chunkလေးတွေခွဲ ပို့ပါတယ်။ ဒီ လိုChunkလုပ်တာကို client ဖက်ကလုပ်ပြီးတော့ 
 Chunk Size လေးတွေကို တော့ MTU (Maximum Transmission Unit) ပေါ်မှာမူတည်ပြီးတွက်ချက်ပါတယ်။ အဲ့ လို ခနခနပို့တာဖြစ်တဲ့ အတွက် Server ဖက်ကလဲ read() ကိုခနခနခေါ် ရတာမို့ CPU ကလဲ အလုပ်များတတ်ပါတယ်။ 
 
+နောက်ထပ်မေးခွန်းက တော့ SSH က Stream လုပ်သလားဆို မှန်ပါတယ်
+ဘာကြောင့်လဲဆိုတော့ SSH က TCP ပေါ်မှာ အခြေခံထားတာမလို့ packet လေးတွေ ကို စု ပြီးပို့ တာဖြစ်လို့ ပါ။
 ---
 
 
@@ -99,6 +102,7 @@ Chunk Size လေးတွေကို တော့ MTU (Maximum Transmission Un
 အရင်ဦးဆုံး ဒီ experiment မစခင် bpftools သွင်းထားရပါမယ်။ 
 
 ပြီးရင်တော့ node.js server ကို start ပြီး အောက်မှာ ပြထားတဲ့ probe script လေးတွေကို run ကြည့်လိုရပါတယ်။ sudo access လိုပါလိမ့်မယ်။ 
+*ဒီနေရာမှာ ကိုယ်သုံးတဲ့ port ပေါ်မူတည်ပြီး port number ပြောင်းနိုင်ပါတယ်။*
 
 ### 1. Probe your ports and servers
 
