@@ -53,6 +53,8 @@ TCP handshake ကတော့ networknamespace မှာ အဓိက လုပ�
 Epoll ဆိုတာက Event Polling System ကိုခေါ်တာပါ။  Kernel ထဲမှာ Register လုပ်ထားသမျှ Event တွေ အကုန်လုံး ကို စောင့်တယ် Eventတခုဖြစ်လာရင် notify လုပ်ပေးပါတယ်။ 
 မျက်လုံးထဲ မြင်အောင် ပြောရရင် Register Event ရှိရင် လာပြောမယ် မရှိရင် လာမပြောဘူး။  
 
+အောက်ပါပုံကိုကြည့်ပါ။ 
+
 ### Sequence Diagram 
 
 ```mermaid
@@ -92,6 +94,7 @@ Chunk Size လေးတွေကို တော့ MTU (Maximum Transmission Un
 
 နောက်ထပ်မေးခွန်းက တော့ SSH က Stream လုပ်သလားဆို မှန်ပါတယ်
 ဘာကြောင့်လဲဆိုတော့ SSH က TCP ပေါ်မှာ အခြေခံထားတာမလို့ packet လေးတွေ ကို စု ပြီးပို့ တာဖြစ်လို့ ပါ။
+
 ---
 
 
